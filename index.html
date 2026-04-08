@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام الاستبيانات - معهد المستقبل</title>
+    <style>
+        :root { --p: #003366; --blue-btn: #007bff; --bg: #f8f9fa; }
+        body { font-family: 'Times New Roman', Times, serif; background: var(--bg); margin: 0; padding: 10px; direction: rtl; }
+        .paper { background: white; width: 100%; max-width: 900px; margin: auto; padding: 25px; border: 2px solid #000; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        
+        /* الهيدر والجداول الأصلية (بدون تعديل) */
+        .header-section { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #000; padding-bottom: 10px; }
+        .uni-year { text-align: center; margin: 10px 0; }
+        .uni-year input { border: 1px solid #ccc; text-align: center; width: 130px; font-weight: bold; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #000; padding: 6px; text-align: center; font-size: 13px; font-weight: bold; }
+        th { background: #f2f2f2; }
+        .text-r { text-align: right; padding-right: 8px; }
+
+        .info-box { border: 1px solid #000; padding: 10px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 10px; }
+        .input-l { border: none; border-bottom: 1px solid #000; outline: none; width: 80%; }
+
+        /* منطقة التقييم (Google Form Design) */
+        .stats-overlay { position: fixed; top: 0; left: -100%; width: 100%; height: 100%; background: #f0f2f5; z-index: 9999; transition: 0.5s; overflow-y: auto; padding: 20px; }
+        .stats-overlay.active { left: 0; }
+        .form-card { background: white; border-radius: 8px; padding: 15px; margin-bottom: 15px; border-right: 6px solid var(--p); box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        .bar-bg { background: #eee; height: 12px; border-radius: 6px; margin: 10px 0; position: relative; }
+        .bar-fill { background: #28a745; height: 100%; border-radius: 6px; transition: width 1s; }
+        .stat-val { font-weight: bold; color: var(--p); font-size: 16px; }
+
+        /* أزرار التحكم */
+        .blue-btn { background: var(--blue-btn); color: white; border: none; padding: 10px 20px; cursor: pointer; font-weight: bold; border-radius: 4px; }
+        .pop-edit { display: none; margin-bottom: 5px; }
+        .no-print { margin-top: 20px; text-align: center; }
+    </style>
+</head>
+<body>
+
+<div class="paper">
+    <div class="header-section">
+        <div>وزارة التعليم العالي<br>معهد المستقبل العالي</div>
+        <div><img src="https://future-mansoura.com/images/logo.png" style="width:60px;"></div>
+        <div style="text-align:left;">Future Institute<br>Engineering</div>
+    </div>
+
+    <div class="uni-year">العام الجامعي: <input type="text" id="uni-year" value="2025/2026"></div>
+
+    <div class="info-box">
+        <div>الاسم: <input type="text" id="u-name" class="input-l"></div>
+        <div>التخصص: <input type="text" id="u-spec" class="input-l"></div>
+        <div>التاريخ: <input type="date" id="survey-date" class="input-l"></div>
+    </div>
+
+    <div style="background:#eee; padding:5px; margin-top:10px; font-weight:bold; border:1px solid #000;">أولاً: تحديد الاحتياجات</div>
+    <table>
+        <thead><tr><th rowspan="2">م</th><th rowspan="2">البند</th><th colspan="3">الدرجة</th></tr><tr><th>1</th><th>2</th><th>3</th></tr></thead>
+        <tbody id="needs-rows"></tbody>
+    </table>
+
+    <div style="background:#eee; padding:5px; margin-top:10px; font-weight:bold; border:1px solid #000;">ثانياً: تقييم الرؤية والرسالة</div>
+    <table>
+        <thead><tr><th>م</th><th>عناصر التقييم</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th></tr></thead>
+        <tbody id="vision-rows"></tbody>
+    </table>
+
+    <button onclick="saveData()" style="width:100%; padding:15px; background:var(--p); color:white; margin-top:15px; border:none; font-weight:bold; cursor:pointer;">إرسال الاستبيان 💾</button>
+
+    <div class="no-print">
+        <div id="edit-fake" class="pop-edit"><input type="number" id="new-fake" placeholder="الرقم الوهمي"> <button onclick="updateSet('fake')">✔</button></div>
+        <div id="edit-real" class="pop-edit"><input type="number" id="new-real" placeholder="الحد الأقصى"> <button onclick="updateSet('real')">✔</button></div>
+        <button class="blue-btn" id="ctrl-btn" onclick="handleLogic()">العدد المرجعي: <span id="val-show">---</span></button>
+        <br><br>
+        <button onclick="openStats()" style="color:green; font-weight:bold; background:none; border:none; text-decoration:underline; cursor:pointer;">📊 تحليل التقييم (Google Form Design)</button>
+    </div>
+</div>
+
+<div id="stats-page" class="stats-overlay">
+    <div style="max-width:800px; margin:auto;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #333; padding-bottom:10px;">
+            <h2>📊 تحليل استجابات الاستبيان</h2>
+            <button onclick="document.getElementById('stats-page').classList.remove('active')" style="padding:10px; cursor:pointer;">إغلاق ✖</button>
+        </div>
+        <div id="stats-content" style="margin-top:20px;"></div>
+    </div>
+</div>
+
+<script>
+    const API = "https://futuresurvey-6a2e6-default-rtdb.firebaseio.com";
+    
+    // النصوص الأصلية
+    const list_n = ["دورات تدريبية ينميها المعهد","لقاءات دورية مع قطاعات العمل","رفع الوعي بالمشاركة المجتمعية","أنشطة الوعي البيئي","المشاركة في القوافل الطبية","التوعية بمخاطر التدخين","حملات التبرع بالدم","ندوات السلامة والصحة المهنية"];
+    const list_v = ["وضوح أسلوب كتابة الرؤية","المضمون واضح ومفهوم","تعبر عن التوجه المستقبلي","بناء صورة ذهنية إيجابية","قابلة للتحقق","مستمدة من الرسالة"];
+
+    let db = {};
+    let config = { max: 400, fake: 100 };
+    let clicks = 0;
+
+    function init() {
+        list_n.forEach((t, i) => { document.getElementById('needs-rows').innerHTML += `<tr><td>${i+1}</td><td class="text-r">${t}</td><td><input type="radio" name="n${i}" value="1"></td><td><input type="radio" name="n${i}" value="2"></td><td><input type="radio" name="n${i}" value="3"></td></tr>`; });
+        list_v.forEach((t, i) => { document.getElementById('vision-rows').innerHTML += `<tr><td>${i+1}</td><td class="text-r">${t}</td><td><input type="radio" name="v${i}" value="5"></td><td><input type="radio" name="v${i}" value="4"></td><td><input type="radio" name="v${i}" value="3"></td><td><input type="radio" name="v${i}" value="2"></td><td><input type="radio" name="v${i}" value="1"></td></tr>`; });
+        
+        document.getElementById('survey-date').value = new Date().toISOString().split('T')[0];
+        fetchData();
+    }
+    init();
+
+    async function fetchData() {
+        const r = await fetch(`${API}/.json`);
+        const d = await r.json();
+        if(d) { db = d.records || {}; config = d.config || config; document.getElementById('val-show').innerText = config.fake; }
+    }
+
+    function handleLogic() {
+        clicks++;
+        setTimeout(() => clicks = 0, 800);
+        if(clicks === 1) { 
+            document.getElementById('edit-fake').style.display = 'block'; 
+            document.getElementById('edit-real').style.display = 'none'; 
+        } else if(clicks >= 3) { 
+            document.getElementById('edit-real').style.display = 'block'; 
+            document.getElementById('edit-fake').style.display = 'none'; 
+        }
+    }
+
+    async function updateSet(type) {
+        if(type === 'fake') config.fake = document.getElementById('new-fake').value;
+        else config.max = document.getElementById('new-real').value;
+        await fetch(`${API}/config.json`, { method: 'PUT', body: JSON.stringify(config) });
+        location.reload();
+    }
+
+    async function saveData() {
+        let data = {
+            name: document.getElementById('u-name').value,
+            spec: document.getElementById('u-spec').value,
+            n_ans: [], v_ans: []
+        };
+        list_n.forEach((_, i) => data.n_ans.push(document.querySelector(`input[name="n${i}"]:checked`)?.value || ""));
+        list_v.forEach((_, i) => data.v_ans.push(document.querySelector(`input[name="v${i}"]:checked`)?.value || ""));
+        
+        await fetch(`${API}/records.json`, { method: 'POST', body: JSON.stringify(data) });
+        alert("تم الحفظ بنجاح!");
+        location.reload();
+    }
+
+    function openStats() {
+        if(prompt("الباسورد:") !== "1462005") return;
+        document.getElementById('stats-page').classList.add('active');
+        const cont = document.getElementById('stats-content');
+        cont.innerHTML = '';
+        
+        const all = Object.values(db);
+        const target = parseInt(config.max) || 1;
+
+        // دالة الحساب الحقيقي لكل الخانات
+        function buildStat(title, items, key, successVal) {
+            cont.innerHTML += `<h3 style="color:var(--p); margin-top:20px; border-right:4px solid var(--p); padding-right:10px;">${title}</h3>`;
+            items.forEach((txt, i) => {
+                const count = all.filter(r => r[key][i] === successVal || (key === 'v_ans' && parseInt(r[key][i]) >= 4)).length;
+                const pct = Math.min(((count / target) * 100), 100).toFixed(1);
+                cont.innerHTML += `
+                <div class="form-card">
+                    <h4>${i+1}. ${txt}</h4>
+                    <div style="display:flex; justify-content:space-between;">
+                        <span class="stat-val">${pct}%</span>
+                        <span style="font-size:12px; color:#666;">إجمالي الموافقات: ${count}</span>
+                    </div>
+                    <div class="bar-bg"><div class="bar-fill" style="width:${pct}%"></div></div>
+                </div>`;
+            });
+        }
+
+        buildStat("نتائج جدول الاحتياجات", list_n, 'n_ans', "3");
+        buildStat("نتائج تقييم الرؤية والرسالة", list_v, 'v_ans', "5");
+    }
+</script>
+
+</body>
+</html>
